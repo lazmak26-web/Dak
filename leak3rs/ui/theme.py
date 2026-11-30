@@ -48,7 +48,8 @@ class _AsciiOut:
 
     MAP = str.maketrans({
         "·": "-", "—": "-", "→": "->", "─": "-", "━": "-", "╺": "-", "╸": "-",
-        "›": ">", "▸": ">", "●": "*", "▲": "^", "✕": "x", "…": "...",
+        "›": ">", "▸": ">", "►": ">", "●": "*", "▲": "^", "✕": "x", "×": "x",
+        "✓": "+", "✗": "x", "√": "+", "…": "...", "←": "<-",
     })
 
     def __init__(self, stream):
@@ -90,6 +91,25 @@ def unicode_ok():
     return encoding.startswith("utf")
 
 
+def legacy_windows_console():
+    """The classic Windows console (cmd.exe / PowerShell window, not Windows
+    Terminal or VS Code). Its default fonts lack some symbols, so a few glyphs
+    switch to safe equivalents there."""
+    import os
+    if os.environ.get("LEAK3RS_SAFE_GLYPHS"):
+        return True
+    if os.name != "nt":
+        return False
+    return not (os.environ.get("WT_SESSION") or os.environ.get("TERM_PROGRAM")
+                or os.environ.get("ConEmuANSI") == "ON")
+
+
+def wide_glyphs_ok():
+    """Diagonal box-drawing (╱ ╲) and ✓ ✗ ✕ render everywhere except the
+    classic Windows console fonts."""
+    return not legacy_windows_console()
+
+
 def tier():
     """Return "wide", "normal" or "compact" from terminal width (or the override)."""
     mode = _layout_override["mode"]
@@ -111,13 +131,25 @@ def content_width(maximum=96):
 
 
 def spinner():
-    return "dots" if unicode_ok() else "line"
+    # Braille spinners are missing from classic Windows console fonts.
+    return "dots" if unicode_ok() and wide_glyphs_ok() else "line"
+
+
+_GLYPHS = {
+    "uni": {"ok": "●", "warn": "▲", "err": "✕", "info": "›", "arrow": "▸", "dot": "·",
+            "mark": "▲", "yes": "✓", "no": "✗"},
+    # Characters present in Consolas / Lucida Console (classic Windows console).
+    "safe": {"ok": "●", "warn": "▲", "err": "×", "info": "›", "arrow": "►", "dot": "·",
+             "mark": "▲", "yes": "√", "no": "×"},
+    "ascii": {"ok": "+", "warn": "!", "err": "x", "info": ">", "arrow": ">", "dot": "-",
+              "mark": "^", "yes": "yes", "no": "no"},
+}
 
 
 def glyph(name):
-    uni = {"ok": "●", "warn": "▲", "err": "✕", "info": "›", "arrow": "▸", "dot": "·", "mark": "▲"}
-    ascii_ = {"ok": "+", "warn": "!", "err": "x", "info": ">", "arrow": ">", "dot": "-", "mark": "^"}
-    return (uni if unicode_ok() else ascii_)[name]
+    if not unicode_ok():
+        return _GLYPHS["ascii"][name]
+    return _GLYPHS["uni" if wide_glyphs_ok() else "safe"][name]
 
 
 def hanging(marker, marker_style, body):

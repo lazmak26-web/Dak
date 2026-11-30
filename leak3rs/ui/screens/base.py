@@ -374,6 +374,4 @@ def show_list(title, items, limit=None, style="text"):
 
 
 def check_mark(ok_value):
-    if ok_value:
-        return Text("✓" if theme.unicode_ok() else "yes", style="ok")
-    return Text("✗" if theme.unicode_ok() else "no", style="err")
+    return Text(theme.glyph("yes" if ok_value else "no"), style="ok" if ok_value else "err")

@@ -1,4 +1,4 @@
-"""Port scanner screen — recon.core.portscan, then optional banner grabbing."""
+"""Port scanner screen — leak3rs.core.portscan, then optional banner grabbing."""
 import concurrent.futures as cf
 import socket
 

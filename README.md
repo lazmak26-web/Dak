@@ -1,6 +1,6 @@
-# Dak Recon · `leak3rs`
+# LEAK3RS
 
-An interactive reconnaissance toolkit for Termux and Linux terminals: ports and banners, DNS, WHOIS, TLS, subdomains, archived URLs, web security review, technology and WAF fingerprinting, crawling — from one dashboard, with saved reports. Every module also has a direct command for scripts.
+A terminal reconnaissance toolkit for **Termux, Linux and Windows**: ports and banners, DNS, WHOIS, TLS, subdomains, archived URLs, web security review, technology and WAF fingerprinting, crawling — from one dashboard, with saved reports. It runs only in the terminal (no web version). Every module also has a direct command for scripts.
 
 > **Authorized use only.** Scan only systems you own or have explicit written permission to assess. You are responsible for complying with applicable laws and service terms.
 
@@ -18,7 +18,7 @@ python -m pip install git+https://github.com/lazmak26-web/Dak.git
 
 (Termux does not allow upgrading pip with pip; `pkg upgrade` updates it.)
 
-### Linux (Kali, Ubuntu, Debian, …)
+### Linux (Kali, Ubuntu, Debian, …) and macOS
 
 ```bash
 python3 -m pip install git+https://github.com/lazmak26-web/Dak.git
@@ -26,12 +26,27 @@ python3 -m pip install git+https://github.com/lazmak26-web/Dak.git
 pipx install git+https://github.com/lazmak26-web/Dak.git
 ```
 
+### Windows (cmd or PowerShell)
+
+1. Install Python 3.9+ from [python.org](https://www.python.org/downloads/) and tick **Add python.exe to PATH**.
+2. Install Git for Windows ([git-scm.com](https://git-scm.com/download/win)), needed for `pip install git+…`.
+3. In **cmd** or PowerShell:
+
+```bat
+py -m pip install git+https://github.com/lazmak26-web/Dak.git
+leak3rs
+```
+
+If Windows says `leak3rs` is not recognized, Python's `Scripts` folder is not on PATH; use `py -m leak3rs` instead (same tool), or reinstall Python with "Add to PATH". **Windows Terminal** shows the full logo and colors; the classic console window gets the same interface with font-safe symbols.
+
 ### Upgrade
 
 ```bash
 python -m pip install --upgrade git+https://github.com/lazmak26-web/Dak.git
-hash -r
+hash -r        # Termux/Linux only
 ```
+
+Coming from a version before 1.3 (package `dak-recon-cli`)? Remove it first: `python -m pip uninstall -y dak-recon-cli`.
 
 ## Dashboard
 
@@ -80,7 +95,7 @@ Each module asks only what it needs (target first), fills sensible defaults, sho
 | `b` | Back one question (from the first question: back to menu) |
 | `m` | Main menu |
 | `Ctrl+C` | During a scan: stop and keep what was found. At a prompt: back to menu. On the menu: exit |
-| `Ctrl+D` | Exit |
+| `Ctrl+D` (Windows: `Ctrl+Z` then Enter) | Exit |
 
 ### Full recon
 
@@ -133,31 +148,22 @@ The original commands (`ports`, `subdomains`, `dirs`, `headers`, `scan`) behave 
 
 No API keys are needed.
 
-## Web panel
-
-The original Flask web panel is still included:
-
-```bash
-python -m pip install flask
-python app.py        # http://0.0.0.0:5000
-```
-
 ## Project layout
 
 ```
-recon/
+leak3rs/
   core.py               original scanners (ports, subdomains, dirs, headers/tech)
   cli.py                entry point: dashboard or direct commands
   modules/              dnsinfo, whois, tlsinfo, passive (crt.sh, Wayback), webaudit,
                         fingerprint, crawler, robots, services (banners, takeover), report, wordlists
   ui/                   app (dashboard), theme, logo, prompts, settings, screens/
-app.py                  Flask web panel
-tools/make_screenshots.py  regenerates the README screenshots from real scans
+tools/                  screenshots generator and the CI checks
+.github/workflows/ci.yml   tests on Linux, Windows and macOS (Python 3.9 and 3.13)
 ```
 
 ## Troubleshooting
 
-- **`leak3rs: command not found`** — run `hash -r` or reopen Termux; make sure Python's scripts directory is on `PATH`.
+- **`leak3rs: command not found`** — run `hash -r` or reopen Termux; make sure Python's scripts directory is on `PATH`. `python -m leak3rs` always works.
 - **Boxes or the logo look broken** — use a font with box-drawing and block characters (Termux's default works) and a UTF-8 locale.
 - **Subdomains or DNS find nothing on Termux** — Termux has no `/etc/resolv.conf`; leak3rs reads `$PREFIX/etc/resolv.conf` and otherwise uses 1.1.1.1 / 8.8.8.8.
 - **crt.sh errors** — crt.sh is often overloaded; run it again a little later.

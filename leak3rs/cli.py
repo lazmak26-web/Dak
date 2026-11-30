@@ -7,11 +7,11 @@ import sys
 from . import __version__
 from .core import COMMON_PORTS, DIRS, SUBS, dirb, headers_tech, parse_ports, parse_target, portscan, subenum
 
-BANNER = r"""  ____
- |  _ \ ___  ___ ___  _ __
- | |_) / _ \/ __/ _ \| '_ \
- |  _ <  __/ (_| (_) | | | |
- |_| \_\___|\___\___/|_| |_|  CLI"""
+BANNER = r"""  _     _____    _    _  _______ ____  ____
+ | |   | ____|  / \  | |/ /___ /|  _ \/ ___|
+ | |   |  _|   / _ \ | ' /  |_ \| |_) \___ \
+ | |___| |___ / ___ \| . \ ___) |  _ < ___) |
+ |_____|_____/_/   \_\_|\_\____/|_| \_\____/"""
 
 ORIGINAL = ["ports", "subdomains", "dirs", "headers"]
 ADDED = ["dns", "whois", "ssl", "wayback", "crawl", "robots", "audit", "tech", "waf"]
@@ -70,7 +70,7 @@ def common_options(parser):
 def build_parser():
     parser = argparse.ArgumentParser(
         prog="leak3rs",
-        description="Dak Recon — for authorized security reconnaissance. "
+        description="LEAK3RS — for authorized security reconnaissance. "
                     "Run `leak3rs` with no command to open the interactive dashboard.",
     )
     parser.add_argument("--version", action="version", version=f"leak3rs {__version__}")

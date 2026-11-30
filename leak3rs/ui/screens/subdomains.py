@@ -1,4 +1,4 @@
-"""Subdomain finder: wordlists (recon.core.subenum) + crt.sh, wildcard filtering
+"""Subdomain finder: wordlists (leak3rs.core.subenum) + crt.sh, wildcard filtering
 and takeover hints. Also the Wayback URLs screen."""
 from rich.text import Text
 

@@ -1,4 +1,4 @@
-"""DAK RECON brand: the nested-triangle mark and the block wordmark.
+"""LEAK3RS brand: the nested-triangle mark and the block wordmark.
 
 The mark is two nested triangles around a solid core: the outer frame is the
 perimeter, the inner one the scope, the core the target. Every variant is
@@ -9,7 +9,7 @@ from rich.align import Align
 from rich.console import Group
 from rich.text import Text
 
-from .theme import unicode_ok
+from .theme import glyph, unicode_ok, wide_glyphs_ok
 from .. import __version__
 
 # Each row pairs glyphs with a style mask:
@@ -52,14 +52,13 @@ _STYLES = {"o": "brand", "i": "accent", "c": "bold #ffffff", "b": "brand.dim"}
 
 # Two-row block wordmark.
 _LETTERS = {
-    "D": ("█▀▄", "█▄▀"),
+    "L": ("█  ", "█▄▄"),
+    "E": ("█▀▀", "██▄"),
     "A": ("▄▀█", "█▀█"),
     "K": ("█▄▀", "█ █"),
+    "3": ("▀▀█", "▄██"),
     "R": ("█▀█", "█▀▄"),
-    "E": ("█▀▀", "██▄"),
-    "C": ("█▀▀", "█▄▄"),
-    "O": ("█▀█", "█▄█"),
-    "N": ("█▄ █", "█ ▀█"),
+    "S": ("█▀▀", "▄▄█"),
 }
 
 TAGLINE = "RECONNAISSANCE TOOLKIT"
@@ -77,7 +76,7 @@ def _render_rows(rows):
 
 def mark(size="full"):
     """The triangle mark as Text. size: "full" (8 rows) or "mini" (3 rows)."""
-    uni = unicode_ok()
+    uni = unicode_ok() and wide_glyphs_ok()
     if size == "mini":
         return _render_rows(_MARK_MINI if uni else _MARK_MINI_ASCII)
     return _render_rows(_MARK_FULL if uni else _MARK_FULL_ASCII)
@@ -93,20 +92,19 @@ def _word(text):
 
 
 def wordmark():
-    """'DAK RECON' in two-row block letters (plain spaced text without UTF-8)."""
+    """'LEAK3RS' in two-row block letters (plain spaced text without UTF-8)."""
     if not unicode_ok():
         text = Text(no_wrap=True)
-        text.append("D A K", style="strong")
-        text.append("   ")
-        text.append("R E C O N", style="brand.bold")
+        text.append("L E A K", style="strong")
+        text.append(" 3 R S", style="brand.bold")
         return text
-    dak, recon = _word("DAK"), _word("RECON")
+    leak, rest = _word("LEAK"), _word("3RS")
     lines = []
     for row in range(2):
         line = Text(no_wrap=True)
-        line.append(dak[row], style="strong")
-        line.append("   ")
-        line.append(recon[row], style="brand.bold")
+        line.append(leak[row], style="strong")
+        line.append(" ")
+        line.append(rest[row], style="brand.bold")
         lines.append(line)
     return Text("\n").join(lines)
 
@@ -130,11 +128,11 @@ def version_line():
 
 
 def inline_brand():
-    """One-line brand for screen headers: '▲ DAK RECON'."""
+    """One-line brand for screen headers: '▲ LEAK3RS'."""
     line = Text(no_wrap=True)
-    line.append(("▲" if unicode_ok() else "^") + " ", style="brand")
-    line.append("DAK ", style="strong")
-    line.append("RECON", style="brand.bold")
+    line.append(glyph("mark") + " ", style="brand")
+    line.append("LEAK", style="strong")
+    line.append("3RS", style="brand.bold")
     return line
 
 
@@ -161,6 +159,6 @@ def lockup(layout, small=False):
             Align.center(tagline(compact=True)),
         )
     title = Text(no_wrap=True)
-    title.append("D A K   ", style="strong")
-    title.append("R E C O N", style="brand.bold")
+    title.append("L E A K ", style="strong")
+    title.append("3 R S", style="brand.bold")
     return Group(Align.center(mark("mini")), Align.center(title), Align.center(tagline(compact=True)))

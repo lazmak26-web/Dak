@@ -1,0 +1,44 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.9", "3.13"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install
+        run: python -m pip install .
+      - name: Command works
+        run: |
+          leak3rs --version
+          leak3rs --help
+          python -m leak3rs --version
+      - name: Interface renders (wide, compact, classic Windows glyphs)
+        run: python tools/ci_smoke.py
+      - name: Local scans
+        run: python tools/ci_local.py
+      - name: Live internet modules (informational)
+        continue-on-error: true
+        shell: bash
+        run: |
+          leak3rs dns example.com --axfr
+          leak3rs whois example.com
+          leak3rs ssl example.com
+          leak3rs tech https://example.com
+          leak3rs audit https://example.com
+          leak3rs waf https://example.com
+          leak3rs robots https://www.python.org
+          leak3rs subdomains python.org --crtsh --threads 20 || echo "crt.sh unavailable"
+          leak3rs wayback example.com --limit 50 || echo "wayback unavailable"

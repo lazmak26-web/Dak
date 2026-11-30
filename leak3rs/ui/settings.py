@@ -1,4 +1,5 @@
-"""Session defaults, saved to ~/.config/dak-recon/settings.json when possible."""
+"""Session defaults, saved to ~/.config/leak3rs/settings.json (on Windows
+%APPDATA%\\leak3rs\\settings.json) when possible."""
 import json
 import os
 from pathlib import Path
@@ -14,8 +15,11 @@ DEFAULTS = {
 
 
 def _path():
-    base = os.environ.get("XDG_CONFIG_HOME") or os.path.join(Path.home(), ".config")
-    return Path(base) / "dak-recon" / "settings.json"
+    if os.name == "nt" and os.environ.get("APPDATA"):
+        base = os.environ["APPDATA"]
+    else:
+        base = os.environ.get("XDG_CONFIG_HOME") or os.path.join(Path.home(), ".config")
+    return Path(base) / "leak3rs" / "settings.json"
 
 
 class Settings:

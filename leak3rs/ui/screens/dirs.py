@@ -1,4 +1,4 @@
-"""Directory discovery — recon.core.dirb with wordlist choice, extensions and
+"""Directory discovery — leak3rs.core.dirb with wordlist choice, extensions and
 soft-404 filtering."""
 from urllib.parse import urlparse
 

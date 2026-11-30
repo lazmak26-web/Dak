@@ -11,7 +11,7 @@ from pathlib import Path
 
 from rich.console import Console
 
-import recon.ui.theme as theme
+import leak3rs.ui.theme as theme
 
 OUT = Path(__file__).resolve().parent.parent / "docs" / "screenshots"
 
@@ -26,8 +26,8 @@ def recording_console(width):
 def shoot(name, width, draw):
     theme.console = recording_console(width)
     # Modules keep a reference to the console; point them at the recorder.
-    from recon.ui import app
-    from recon.ui.screens import base, dirs, full, http, network, ports, subdomains
+    from leak3rs.ui import app
+    from leak3rs.ui.screens import base, dirs, full, http, network, ports, subdomains
     for module in (app, base, dirs, full, http, network, ports, subdomains):
         module.console = theme.console
     theme.console.clear = lambda *a, **k: None
@@ -40,8 +40,8 @@ def shoot(name, width, draw):
 def main(url):
     from urllib.parse import urlparse
 
-    from recon.ui import app
-    from recon.ui.screens import base, full, http, ports
+    from leak3rs.ui import app
+    from leak3rs.ui.screens import base, full, http, ports
 
     host = urlparse(url).hostname
     port = urlparse(url).port

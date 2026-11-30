@@ -7,7 +7,7 @@ import requests
 import dns.resolver
 
 TIMEOUT = 4
-UA = "ReconCLI/1.0 (authorized security testing)"
+UA = "leak3rs (authorized security testing)"
 COMMON_PORTS = [21,22,23,25,53,80,110,111,135,139,143,443,445,993,995,1723,3306,3389,5432,5900,5985,6379,8000,8008,8080,8081,8443,8888,9000,9090,10000,27017]
 SUBS = ["www","mail","ftp","webmail","smtp","pop","ns1","ns2","dev","test","api","admin","portal","vpn","remote","staging","beta","m","app","shop","blog","cdn","static","assets","img","media","docs","git","jenkins","ci","db","mysql","redis","monitor","grafana","kibana"]
 DIRS = ["admin","login","dashboard","api","v1","v2","config","backup","robots.txt","wp-admin","phpmyadmin","server-status","uploads","files","download","user","users","test","dev","staging","private","console","debug"]
