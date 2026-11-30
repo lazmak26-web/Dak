@@ -1,5 +1,6 @@
 """Reusable reconnaissance routines for authorized testing."""
 import concurrent.futures as cf
+import os
 import socket
 from urllib.parse import urljoin, urlparse
 import requests
@@ -35,33 +36,106 @@ def scan_port(host, port, timeout=1.5):
     except (OSError, ValueError):
         return None
 
-def portscan(host, ports=COMMON_PORTS, workers=60, timeout=1.5, log=print):
+_RESOLVER = None
+
+def _resolver():
+    """System DNS resolver. Termux has no /etc/resolv.conf, so fall back to
+    $PREFIX/etc/resolv.conf there, then to public resolvers."""
+    global _RESOLVER
+    if _RESOLVER is None:
+        try:
+            _RESOLVER = dns.resolver.Resolver()
+        except dns.resolver.NoResolverConfiguration:
+            resolver = dns.resolver.Resolver(configure=False)
+            conf = os.path.join(os.environ.get("PREFIX", ""), "etc", "resolv.conf")
+            try:
+                resolver.read_resolv_conf(conf)
+            except (dns.resolver.NoResolverConfiguration, OSError):
+                pass
+            if not resolver.nameservers:
+                resolver.nameservers = ["1.1.1.1", "8.8.8.8"]
+            _RESOLVER = resolver
+    return _RESOLVER
+
+def _notify(progress, item):
+    if progress is not None:
+        progress(item)
+
+def parse_ports(spec):
+    """Parse "80,443,8000-8100" into a sorted list of unique ports.
+
+    An empty value, "top" or "common" returns COMMON_PORTS.
+    """
+    value = (spec or "").strip().lower()
+    if value in ("", "top", "common", "default"):
+        return list(COMMON_PORTS)
+    ports = set()
+    try:
+        for part in value.split(","):
+            part = part.strip()
+            if not part:
+                continue
+            if "-" in part:
+                start, end = (int(x) for x in part.split("-", 1))
+                if start > end:
+                    start, end = end, start
+                ports.update(range(start, end + 1))
+            else:
+                ports.add(int(part))
+    except ValueError:
+        raise ValueError("Ports must look like 80,443 or 1-1024") from None
+    if not ports or any(p < 1 or p > 65535 for p in ports):
+        raise ValueError("Ports must be between 1 and 65535")
+    return sorted(ports)
+
+def _run_pool(pool, futures, on_done):
+    """Drain futures; on Ctrl+C or error, cancel pending work instead of waiting."""
+    try:
+        for future in cf.as_completed(futures):
+            on_done(future)
+    except BaseException:
+        pool.shutdown(wait=False, cancel_futures=True)
+        raise
+    pool.shutdown(wait=True)
+
+def portscan(host, ports=COMMON_PORTS, workers=60, timeout=1.5, log=print, progress=None):
+    """Scan TCP ports. ``progress`` (optional) is called once per port with the
+    open port number or None."""
     resolve_host(host)
     found = []
-    with cf.ThreadPoolExecutor(max_workers=max(1, min(workers, 100))) as pool:
-        futures = {pool.submit(scan_port, host, p, timeout): p for p in ports}
-        for future in cf.as_completed(futures):
-            port = future.result()
-            if port:
-                found.append(port)
-                log(f"[+] {port}/tcp open")
+    pool = cf.ThreadPoolExecutor(max_workers=max(1, min(workers, 100)))
+    futures = {pool.submit(scan_port, host, p, timeout): p for p in ports}
+    def done(future):
+        port = future.result()
+        if port:
+            found.append(port)
+            log(f"[+] {port}/tcp open")
+        _notify(progress, port)
+    _run_pool(pool, futures, done)
     return sorted(found)
 
-def subenum(domain, log=print):
+def subenum(domain, log=print, progress=None):
+    """Resolve common subdomain names. ``progress`` (optional) is called once per
+    name with the result dict or None."""
     domain = domain.strip().strip(".")
     found = []
     for sub in SUBS:
         fqdn = f"{sub}.{domain}"
+        item = None
         try:
-            answers = dns.resolver.resolve(fqdn, "A", lifetime=TIMEOUT)
-            ips = [a.to_text() for a in answers]
-            found.append({"sub": fqdn, "ips": ips})
-            log(f"[+] {fqdn} -> {', '.join(ips)}")
+            answers = _resolver().resolve(fqdn, "A", lifetime=TIMEOUT)
+            item = {"sub": fqdn, "ips": [a.to_text() for a in answers]}
         except Exception:
-            continue
+            pass
+        if item:
+            found.append(item)
+            log(f"[+] {fqdn} -> {', '.join(item['ips'])}")
+        _notify(progress, item)
     return found
 
-def dirb(base, path_list=DIRS, workers=20, timeout=TIMEOUT, log=print):
+def dirb(base, path_list=DIRS, workers=20, timeout=TIMEOUT, log=print, progress=None):
+    """Check paths under ``base``. ``progress`` (optional) is called once per path
+    with the result dict or None."""
     parsed = parse_target(base, require_url=True)
     base_url = parsed.geturl()
     found = []
@@ -74,11 +148,18 @@ def dirb(base, path_list=DIRS, workers=20, timeout=TIMEOUT, log=print):
         except requests.RequestException:
             pass
         return None
-    with cf.ThreadPoolExecutor(max_workers=max(1, min(workers, 50))) as pool:
-        for item in pool.map(check, path_list):
-            if item:
-                found.append(item)
-                log(f"[+] {item['code']} {item['size']:>6}B  {item['url']}")
+    pool = cf.ThreadPoolExecutor(max_workers=max(1, min(workers, 50)))
+    order = {path: i for i, path in enumerate(path_list)}
+    futures = {pool.submit(check, path): path for path in path_list}
+    hits = []
+    def done(future):
+        item = future.result()
+        if item:
+            hits.append((order[futures[future]], item))
+            log(f"[+] {item['code']} {item['size']:>6}B  {item['url']}")
+        _notify(progress, item)
+    _run_pool(pool, futures, done)
+    found.extend(item for _, item in sorted(hits, key=lambda pair: pair[0]))
     return found
 
 def headers_tech(url, timeout=TIMEOUT, log=print):

@@ -4,7 +4,7 @@ import json
 import sys
 from urllib.parse import urlparse
 from . import __version__
-from .core import COMMON_PORTS, DIRS, headers_tech, parse_target, portscan, subenum, dirb
+from .core import COMMON_PORTS, DIRS, headers_tech, parse_ports, parse_target, portscan, subenum, dirb
 
 BANNER = r"""  ____                      
  |  _ \ ___  ___ ___  _ __  
@@ -36,15 +36,19 @@ def common_options(parser):
     parser.add_argument("--threads", type=int, default=30, help="Maximum worker threads (default: 30)")
 
 def build_parser():
-    parser = argparse.ArgumentParser(prog="recon", description="Recon CLI — for authorized security reconnaissance")
+    parser = argparse.ArgumentParser(
+        prog="recon",
+        description="Dak Recon — for authorized security reconnaissance. "
+                    "Run `recon` with no command to open the interactive dashboard.",
+    )
     parser.add_argument("--version", action="version", version=f"recon {__version__}")
-    sub = parser.add_subparsers(dest="command", required=True)
+    sub = parser.add_subparsers(dest="command", metavar="COMMAND")
     scan = sub.add_parser("scan", help="Run selected recon modules")
     common_options(scan)
     scan.add_argument("--modules", default="ports,subdomains,dirs,headers", help="Comma-separated: ports,subdomains,dirs,headers")
     ports = sub.add_parser("ports", help="Scan common TCP ports")
     common_options(ports)
-    ports.add_argument("--ports", help="Custom comma-separated TCP ports, e.g. 80,443,8080")
+    ports.add_argument("--ports", help="Custom TCP ports, e.g. 80,443,8080 or 1-1024")
     subs = sub.add_parser("subdomains", help="Check common subdomain names")
     common_options(subs)
     dirs = sub.add_parser("dirs", help="Check a small common path list")
@@ -74,10 +78,9 @@ def run(args):
             chosen = COMMON_PORTS
             if getattr(args, "ports", None):
                 try:
-                    chosen = [int(p.strip()) for p in args.ports.split(",")]
-                    if any(p < 1 or p > 65535 for p in chosen): raise ValueError
+                    chosen = parse_ports(args.ports)
                 except ValueError:
-                    raise ValueError("--ports must be valid comma-separated ports (1-65535)")
+                    raise ValueError("--ports must be ports like 80,443 or 1-1024 (1-65535)") from None
             result[module] = portscan(host, chosen, args.threads, min(args.timeout, 5), output_log)
         elif module == "subdomains":
             if host.count(".") < 1:
@@ -92,6 +95,12 @@ def run(args):
 def main():
     parser = build_parser()
     args = parser.parse_args()
+    if args.command is None:
+        if sys.stdin.isatty() and sys.stdout.isatty():
+            from .ui import launch
+            sys.exit(launch())
+        parser.print_help()
+        sys.exit(0)
     if not getattr(args, "json", False):
         print(BANNER)
         print("Use only on systems you own or have explicit permission to test.\n")
