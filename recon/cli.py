@@ -37,11 +37,11 @@ def common_options(parser):
 
 def build_parser():
     parser = argparse.ArgumentParser(
-        prog="recon",
+        prog="leak3rs",
         description="Dak Recon — for authorized security reconnaissance. "
-                    "Run `recon` with no command to open the interactive dashboard.",
+                    "Run `leak3rs` with no command to open the interactive dashboard.",
     )
-    parser.add_argument("--version", action="version", version=f"recon {__version__}")
+    parser.add_argument("--version", action="version", version=f"leak3rs {__version__}")
     sub = parser.add_subparsers(dest="command", metavar="COMMAND")
     scan = sub.add_parser("scan", help="Run selected recon modules")
     common_options(scan)

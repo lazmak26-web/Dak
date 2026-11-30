@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dak-recon-cli"
-version = "1.1.0"
+version = "1.1.1"
 description = "Interactive, Termux-compatible reconnaissance toolkit for authorized security testing"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -12,7 +12,7 @@ license = {text = "MIT"}
 dependencies = ["requests>=2.31,<3", "dnspython>=2.4,<3", "rich>=13.3"]
 
 [project.scripts]
-recon = "recon.cli:main"
+leak3rs = "recon.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["recon*"]

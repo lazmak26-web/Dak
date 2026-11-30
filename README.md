@@ -1,6 +1,6 @@
 # Dak Recon
 
-An interactive reconnaissance toolkit for Termux and Linux terminals. Run `recon` and pick a module from the dashboard, or call the direct commands from scripts.
+An interactive reconnaissance toolkit for Termux and Linux terminals. Run `leak3rs` and pick a module from the dashboard, or call the direct commands from scripts.
 
 > **Authorized use only.** Scan only systems you own or have explicit written permission to assess. You are responsible for complying with applicable laws and service terms.
 
@@ -34,7 +34,7 @@ To upgrade an existing install, add `--upgrade` (or run `pipx upgrade dak-recon-
 ## Interactive dashboard
 
 ```bash
-recon
+leak3rs
 ```
 
 The dashboard lists every module. Type its number and press Enter:
@@ -97,14 +97,14 @@ Settings are saved to `~/.config/dak-recon/settings.json` (or `$XDG_CONFIG_HOME/
 The original commands are unchanged, for scripting and advanced use:
 
 ```bash
-recon --help
-recon --version
-recon ports example.com
-recon ports example.com --ports 80,443,8000-8100 --json
-recon subdomains example.com
-recon dirs https://example.com
-recon headers https://example.com
-recon scan https://example.com --modules ports,subdomains,dirs,headers
+leak3rs --help
+leak3rs --version
+leak3rs ports example.com
+leak3rs ports example.com --ports 80,443,8000-8100 --json
+leak3rs subdomains example.com
+leak3rs dirs https://example.com
+leak3rs headers https://example.com
+leak3rs scan https://example.com --modules ports,subdomains,dirs,headers
 ```
 
 Options on scan commands:
@@ -113,7 +113,7 @@ Options on scan commands:
 - `--timeout SECONDS`: network timeout (0–60)
 - `--threads N`: worker count (1–100)
 
-`--ports` now also accepts ranges such as `1-1024`. When `recon` runs without a command and without a terminal (for example in a pipe), it prints the help instead of opening the dashboard.
+`--ports` now also accepts ranges such as `1-1024`. When `leak3rs` runs without a command and without a terminal (for example in a pipe), it prints the help instead of opening the dashboard.
 
 ## Web panel
 
@@ -144,7 +144,7 @@ tools/make_screenshots.py  regenerates the README screenshots from real scans
 
 ## Troubleshooting
 
-- **`recon: command not found`** — reopen Termux, or make sure Python's scripts directory is on `PATH` (`python -m site --user-base` shows it; add its `bin`).
+- **`leak3rs: command not found`** — reopen Termux, or make sure Python's scripts directory is on `PATH` (`python -m site --user-base` shows it; add its `bin`).
 - **Boxes or the logo look broken** — use a font with box-drawing and block characters (Termux's default font works), and a UTF-8 locale.
 - **Subdomains find nothing on Termux** — Termux has no `/etc/resolv.conf`; Dak Recon reads `$PREFIX/etc/resolv.conf` and otherwise falls back to 1.1.1.1 / 8.8.8.8. Check your network if lookups still fail.
 - **Requests time out** — raise the timeout in Settings, or with `--timeout`.

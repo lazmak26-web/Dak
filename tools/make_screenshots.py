@@ -33,7 +33,7 @@ def shoot(name, width, draw):
     theme.console.clear = lambda *a, **k: None
     draw()
     OUT.mkdir(parents=True, exist_ok=True)
-    theme.console.save_svg(str(OUT / f"{name}.svg"), title="recon")
+    theme.console.save_svg(str(OUT / f"{name}.svg"), title="leak3rs")
     print("wrote", OUT / f"{name}.svg")
 
 
