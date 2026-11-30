@@ -10,10 +10,10 @@ A Termux/Linux command-line interface for the reconnaissance functions from the 
 pkg update
 pkg install python git -y
 python -m pip install --upgrade pip
-python -m pip install git+https://github.com/USERNAME/REPO.git
+python -m pip install git+https://github.com/lazmak26-web/Dak.git
 ```
 
-Replace `USERNAME/REPO` with your public GitHub repository path. Once installed, the command is `recon`.
+ Once installed, the command is `recon`.
 
 ## Install from a local checkout
 
