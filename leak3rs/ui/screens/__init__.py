@@ -6,12 +6,14 @@ from .network import DnsScreen, TlsScreen, WhoisScreen
 from .ports import PortScreen
 from .settings_screen import SettingsScreen
 from .subdomains import SubdomainScreen, WaybackScreen
+from .external_tools import ExternalToolsScreen
 
 SECTIONS = [
     ("NETWORK", [PortScreen(), DnsScreen(), WhoisScreen(), TlsScreen()]),
     ("DOMAIN", [SubdomainScreen(), WaybackScreen()]),
     ("WEB", [DirScreen(), HeadersScreen(), TechScreen(), WafScreen(), CrawlScreen(), RobotsScreen()]),
     ("AUTOMATION", [FullScreen()]),
+    ("TOOLS", [ExternalToolsScreen()]),
     ("SYSTEM", [SettingsScreen()]),
 ]
 ALL = [screen for _, group in SECTIONS for screen in group]
@@ -31,4 +33,5 @@ DESCRIPTIONS = {
     "12": "robots.txt, sitemaps, security.txt",
     "13": "Chain modules, summary, report",
     "14": "Timeouts, threads, reports, layout",
+    "15": "Optional scanners and controlled performance tools",
 }

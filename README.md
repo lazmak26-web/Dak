@@ -172,3 +172,23 @@ tools/                  screenshots generator and the CI checks
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+
+## External tools integration
+
+The interactive dashboard includes **15 · External Tools**, a third-party tool
+launcher/status panel for optional security and performance utilities. It detects
+executables on `PATH`, displays project links, and provides guarded command
+profiles for supported CLI tools. Tools are not bundled or auto-installed.
+
+Supported entries include OWASP ZAP, Nuclei, Burp Suite, sqlmap, ffuf, Wapiti,
+Dalfox, XSStrike, Merlin, CSCAN, k6, Locust, Apache JMeter, and Vegeta. Actual
+availability depends on the operating system and the tool's own installation
+requirements. GUI-only or custom-plan tools are shown with their status and
+official project link rather than being invoked with guessed arguments.
+
+Active testing requires an authorization confirmation and uses conservative
+settings where a supported command profile is available. Load testing is kept
+separate from vulnerability scanning; use a controlled performance-test plan
+on infrastructure you own or have explicit permission to test. This launcher
+is not a DDoS feature.
