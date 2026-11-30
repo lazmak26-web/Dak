@@ -64,11 +64,16 @@ def _notify(progress, item):
 def parse_ports(spec):
     """Parse "80,443,8000-8100" into a sorted list of unique ports.
 
-    An empty value, "top" or "common" returns COMMON_PORTS.
+    An empty value, "top" or "common" returns COMMON_PORTS; "top100", "web" and
+    "all" are presets.
     """
+    from .modules.wordlists import TOP_100_PORTS, WEB_PORTS
     value = (spec or "").strip().lower()
     if value in ("", "top", "common", "default"):
         return list(COMMON_PORTS)
+    presets = {"top100": TOP_100_PORTS, "web": WEB_PORTS, "all": range(1, 65536)}
+    if value in presets:
+        return sorted(set(presets[value]))
     ports = set()
     try:
         for part in value.split(","):
@@ -114,23 +119,34 @@ def portscan(host, ports=COMMON_PORTS, workers=60, timeout=1.5, log=print, progr
     _run_pool(pool, futures, done)
     return sorted(found)
 
-def subenum(domain, log=print, progress=None):
-    """Resolve common subdomain names. ``progress`` (optional) is called once per
-    name with the result dict or None."""
+def resolve_name(fqdn):
+    """A records for one name, or None."""
+    try:
+        answers = _resolver().resolve(fqdn, "A", lifetime=TIMEOUT)
+        return {"sub": fqdn, "ips": [a.to_text() for a in answers]}
+    except Exception:
+        return None
+
+def subenum(domain, log=print, progress=None, words=None, workers=1):
+    """Resolve subdomain names (``words`` defaults to SUBS). ``progress``
+    (optional) is called once per name with the result dict or None."""
     domain = domain.strip().strip(".")
+    names = [f"{w.strip().strip('.')}.{domain}" for w in (words or SUBS) if w.strip()]
     found = []
-    for sub in SUBS:
-        fqdn = f"{sub}.{domain}"
-        item = None
-        try:
-            answers = _resolver().resolve(fqdn, "A", lifetime=TIMEOUT)
-            item = {"sub": fqdn, "ips": [a.to_text() for a in answers]}
-        except Exception:
-            pass
+    def handle(item):
         if item:
             found.append(item)
-            log(f"[+] {fqdn} -> {', '.join(item['ips'])}")
+            log(f"[+] {item['sub']} -> {', '.join(item['ips'])}")
         _notify(progress, item)
+    if workers <= 1:
+        for fqdn in names:
+            handle(resolve_name(fqdn))
+        return found
+    pool = cf.ThreadPoolExecutor(max_workers=min(workers, 100))
+    futures = {pool.submit(resolve_name, fqdn): fqdn for fqdn in names}
+    _run_pool(pool, futures, lambda f: handle(f.result()))
+    order = {n: i for i, n in enumerate(names)}
+    found.sort(key=lambda item: order[item["sub"]])
     return found
 
 def dirb(base, path_list=DIRS, workers=20, timeout=TIMEOUT, log=print, progress=None):

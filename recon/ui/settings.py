@@ -8,6 +8,8 @@ DEFAULTS = {
     "port_timeout": 1.5,   # seconds, per TCP connect attempt
     "threads": 30,         # worker threads (ports capped at 100, dirs at 50 by core)
     "layout": "auto",      # auto | compact | wide
+    "reports_dir": "",     # empty = ~/leak3rs-reports
+    "auto_save": True,     # save full-recon reports automatically
 }
 
 
@@ -39,6 +41,10 @@ class Settings:
             elif key == "threads" and isinstance(value, int) and 1 <= value <= 100:
                 self.values[key] = value
             elif key == "layout" and value in ("auto", "compact", "wide"):
+                self.values[key] = value
+            elif key == "reports_dir" and isinstance(value, str):
+                self.values[key] = value
+            elif key == "auto_save" and isinstance(value, bool):
                 self.values[key] = value
         return self
 

@@ -1,84 +1,58 @@
-"""Full recon screen — runs the selected existing modules one after another,
-the same modules as `recon scan` (ports, subdomains, dirs, headers)."""
+"""Full recon: run the selected modules one after another against one target,
+show a summary table and (optionally) save a combined report."""
+import time
+
 from rich.text import Text
 
-from ...core import COMMON_PORTS, parse_target
+from ...core import COMMON_PORTS, DIRS, parse_target
+from . import dirs, http, network, ports, subdomains
 from .. import theme
-from . import dirs, http, ports, subdomains
-from .base import (Screen, advanced_step, ask_step, console, fmt_duration, indent, is_ip,
-                   result_table, section, to_url, validate_url)
 from ..prompts import ask
+from .base import (Outcome, Screen, advanced_step, ask_step, console, fmt_duration, indent,
+                   is_ip, options_menu, parse_multi, result_table, save_report, section,
+                   to_url, validate_url)
 
+# key, label, detail, needs a domain (not an IP)
 MODULES = [
-    ("ports", "Port scan", f"{len(COMMON_PORTS)} common TCP ports"),
-    ("subdomains", "Subdomains", "common names via DNS"),
-    ("dirs", "Directories", "common paths over HTTP"),
-    ("headers", "Headers & tech", "response headers and technology hints"),
+    ("ports", "Port scan", f"{len(COMMON_PORTS)} common ports + banners", False),
+    ("dns", "DNS records", "records, SPF/DMARC, AXFR test", True),
+    ("whois", "WHOIS & IP", "registration, IP owner, ASN", False),
+    ("tls", "SSL/TLS", "certificate and TLS versions", False),
+    ("subdomains", "Subdomains", "quick wordlist + crt.sh", True),
+    ("dirs", "Directories", f"{len(DIRS)} common paths", False),
+    ("headers", "Headers & security", "security headers, cookies, CORS", False),
+    ("tech", "Technology", "frameworks, CMS, versions", False),
+    ("waf", "WAF / CDN", "protection fingerprint", False),
+    ("crawl", "Crawler", "depth 1, up to 20 pages", False),
+    ("robots", "Robots & sitemaps", "robots.txt, sitemap, security.txt", False),
+    ("wayback", "Wayback URLs", "up to 500 archived URLs", True),
 ]
-LABELS = {key: label for key, label, _ in MODULES}
+LABELS = {key: label for key, label, _, _ in MODULES}
 
 
 def parse_modules(value):
-    v = value.strip().lower()
-    if v in ("all", "a", "*"):
-        return [key for key, _, _ in MODULES]
-    chosen = []
-    for part in v.replace(" ", ",").split(","):
-        if not part:
-            continue
-        if not part.isdigit() or not 1 <= int(part) <= len(MODULES):
-            raise ValueError(f"Choose numbers 1-{len(MODULES)}, e.g. 1,3 — or 'all'.")
-        key = MODULES[int(part) - 1][0]
-        if key not in chosen:
-            chosen.append(key)
-    if not chosen:
-        raise ValueError("Select at least one module.")
-    return [key for key, _, _ in MODULES if key in chosen]
-
-
-def _count(key, run):
-    if run.value is None:
-        return str(len(run.items)) if run.items else "—"
-    if key == "headers":
-        return f"{len(run.value['headers'])} headers · {len(run.value['tech'])} tech"
-    return str(len(run.value))
+    return [MODULES[i - 1][0] for i in parse_multi(value, len(MODULES))]
 
 
 class FullScreen(Screen):
-    key = "6"
-    title = "FULL RECON SCAN"
-    menu_label = "Full Recon Scan"
-    description = "Run several modules against one target, then review a summary."
+    key = "13"
+    title = "FULL RECON"
+    menu_label = "Full Recon"
+    description = "Run several modules against one target, then review a summary and a saved report."
 
     def steps(self):
         s = self.settings
 
-        def target_step(state):
-            ask_step("target", "Target hostname or URL", validate_url)(state)
-
         def modules_step(state):
             console.print()
-            for i, (key, label, detail) in enumerate(MODULES, 1):
-                line = Text("    ")
-                line.append(f"{i}", style="key")
-                line.append(f"  {label:<16}", style="text")
-                line.append(detail, style="muted")
-                console.print(line, overflow="ellipsis", no_wrap=True)
-            host = parse_target(state["target"]).hostname
-
-            def check(value):
-                chosen = parse_modules(value)
-                if "subdomains" in chosen and (host.count(".") < 1 or is_ip(host)):
-                    raise ValueError(f"Subdomains need a domain such as example.com, not '{host}'.")
-                return chosen
-            default = state.get("modules_raw", "all")
-            raw = ask("Modules (all, or e.g. 1,3)", default=default,
-                      validate=lambda v: (check(v), v)[1])
+            options_menu([(i, label, detail) for i, (_, label, detail, _) in enumerate(MODULES, 1)])
+            raw = ask("Modules (all, or e.g. 1,4,7)", default=state.get("modules_raw", "all"),
+                      validate=lambda v: (parse_modules(v), v)[1])
             state["modules_raw"] = raw
             state["modules"] = parse_modules(raw)
 
         return [
-            target_step,
+            ask_step("target", "Target hostname or URL", validate_url),
             modules_step,
             advanced_step([
                 ("port_timeout", "Port timeout (s)", lambda: s["port_timeout"], 0.1, 10.0, float),
@@ -93,60 +67,85 @@ class FullScreen(Screen):
             ("Modules", ", ".join(LABELS[m] for m in state["modules"])),
             ("Timeouts", f"ports {state['port_timeout']}s · http {state['timeout']}s"),
             ("Threads", str(state["threads"])),
+            ("Report", "saved automatically" if self.settings["auto_save"] else "offered at the end"),
         ]
+
+    def _run_module(self, key, host, url, state):
+        t, th = state["timeout"], state["threads"]
+        if key == "ports":
+            return ports.run_ports(host, list(COMMON_PORTS), th, state["port_timeout"], True)
+        if key == "dns":
+            return network.run_dns(host, 4.0, True)
+        if key == "whois":
+            return network.run_whois(host)
+        if key == "tls":
+            return network.run_tls(host, check_protocols=True)
+        if key == "subdomains":
+            return subdomains.run_subdomains(host, [1, 3], max(th, 20))
+        if key == "dirs":
+            return dirs.run_dirs(url, list(DIRS), min(th, 50), t)
+        if key == "headers":
+            return http.run_audit(url, t, show_raw=False)
+        if key == "tech":
+            return http.run_tech(url, t)
+        if key == "waf":
+            return http.run_waf(url, t, probe=False)
+        if key == "crawl":
+            return http.run_crawl(url, 1, 20, t)
+        if key == "robots":
+            return http.run_robots(url, t)
+        return subdomains.run_wayback(host, 500)
 
     def execute(self, state):
         host = parse_target(state["target"]).hostname
         url = to_url(state["target"])
+        needs_domain = {key for key, _, _, need in MODULES if need}
         selected = state["modules"]
-        rows = []
+        rows, report = [], {"target": state["target"], "host": host, "modules": {}}
         stop = False
         for index, key in enumerate(selected, 1):
             label = LABELS[key]
             if stop:
                 rows.append((label, Text("skipped", style="muted"), "—", "—"))
                 continue
+            if key in needs_domain and (is_ip(host) or host.count(".") < 1):
+                rows.append((label, Text("skipped", style="muted"), "needs a domain", "—"))
+                continue
             section(f"{index}/{len(selected)}  {label.upper()}")
-            if key == "ports":
-                run = ports.scan(host, list(COMMON_PORTS), state["threads"], state["port_timeout"])
-                ports.render(run, len(COMMON_PORTS))
-            elif key == "subdomains":
-                run = subdomains.scan(host)
-                subdomains.render(run)
-            elif key == "dirs":
-                run = dirs.scan(url, min(state["threads"], 50), state["timeout"])
-                dirs.render(run)
-            else:
-                run = http.fetch(url, state["timeout"])
-                http.render_headers(run)
-                if run.value is not None:
-                    console.print()
-                    http.render_tech(run, overview=False)
-            if run.error is not None:
-                status = Text("failed", style="err")
-            elif run.cancelled:
-                status = Text("cancelled", style="warn")
+            start = time.monotonic()
+            outcome = self._run_module(key, host, url, state)
+            elapsed = time.monotonic() - start
+            if outcome.data is not None:
+                report["modules"][key] = outcome.data
+            style = {"done": "ok", "failed": "err", "cancelled": "warn"}[outcome.status]
+            rows.append((label, Text(outcome.status, style=style), outcome.summary or "—", fmt_duration(elapsed)))
+            if outcome.status == "cancelled":
                 stop = True
-            else:
-                status = Text("done", style="ok")
-            rows.append((label, status, _count(key, run), fmt_duration(run.elapsed)))
 
         section("SUMMARY")
-        table = result_table(("MODULE", {"style": "strong", "no_wrap": True}),
-                             ("STATUS", {"no_wrap": True}),
-                             ("FINDINGS", {"style": "accent", "overflow": "fold"}),
-                             ("TIME", {"style": "muted", "justify": "right", "no_wrap": True}))
+        compact = theme.tier() == "compact"
+        cols = [("MODULE", {"style": "strong", "no_wrap": True}),
+                ("STATUS", {"no_wrap": True}),
+                ("FINDINGS", {"style": "accent", "overflow": "fold"})]
+        if not compact:
+            cols.append(("TIME", {"style": "muted", "justify": "right", "no_wrap": True}))
+        table = result_table(*cols)
         for row in rows:
-            table.add_row(*row)
+            table.add_row(*(row[:3] if compact else row))
         console.print()
         console.print(indent(table))
         console.print()
+        done = sum(1 for r in rows if r[1].plain == "done")
+        skipped = sum(1 for r in rows if r[1].plain == "skipped")
+        ran = len(rows) - skipped
         if stop:
             theme.warn("Scan cancelled — remaining modules were skipped.")
         else:
-            failed = sum(1 for r in rows if r[1].plain == "failed")
-            if failed:
-                theme.warn(f"{len(rows) - failed} of {len(rows)} modules completed, {failed} failed.")
-            else:
-                theme.ok(f"{len(rows)} of {len(rows)} {'module' if len(rows) == 1 else 'modules'}"
-                         f" completed for {host}.")
+            theme.ok(f"{done} of {ran} modules completed for {host}"
+                     + (f"  ·  {skipped} skipped (they need a domain, not an IP)" if skipped else "") + ".")
+        report["summary"] = [{"module": r[0], "status": r[1].plain, "findings": r[2], "time": r[3]} for r in rows]
+        status = "cancelled" if stop else "done"
+        if self.settings["auto_save"] and report["modules"]:
+            save_report(self.settings, "Full Recon", state["target"], report)
+            return Outcome(None, status, f"{done} modules")
+        return Outcome(report if report["modules"] else None, status, f"{done} modules")

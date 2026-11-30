@@ -1,10 +1,10 @@
-# Dak Recon
+# Dak Recon · `leak3rs`
 
-An interactive reconnaissance toolkit for Termux and Linux terminals. Run `leak3rs` and pick a module from the dashboard, or call the direct commands from scripts.
+An interactive reconnaissance toolkit for Termux and Linux terminals: ports and banners, DNS, WHOIS, TLS, subdomains, archived URLs, web security review, technology and WAF fingerprinting, crawling — from one dashboard, with saved reports. Every module also has a direct command for scripts.
 
 > **Authorized use only.** Scan only systems you own or have explicit written permission to assess. You are responsible for complying with applicable laws and service terms.
 
-![Dak Recon dashboard](docs/screenshots/dashboard.svg)
+![Dashboard](docs/screenshots/dashboard.svg)
 
 ## Install
 
@@ -13,111 +13,129 @@ An interactive reconnaissance toolkit for Termux and Linux terminals. Run `leak3
 ```bash
 pkg update
 pkg install python git -y
-python -m pip install --upgrade pip
 python -m pip install git+https://github.com/lazmak26-web/Dak.git
 ```
+
+(Termux does not allow upgrading pip with pip; `pkg upgrade` updates it.)
 
 ### Linux (Kali, Ubuntu, Debian, …)
 
 ```bash
 python3 -m pip install git+https://github.com/lazmak26-web/Dak.git
-```
-
-On distributions that protect the system Python (recent Debian/Ubuntu/Kali), install into a virtual environment or with `pipx`:
-
-```bash
+# or, where the system Python is protected:
 pipx install git+https://github.com/lazmak26-web/Dak.git
 ```
 
-To upgrade an existing install, add `--upgrade` (or run `pipx upgrade dak-recon-cli`).
+### Upgrade
 
-## Interactive dashboard
+```bash
+python -m pip install --upgrade git+https://github.com/lazmak26-web/Dak.git
+hash -r
+```
+
+## Dashboard
 
 ```bash
 leak3rs
 ```
 
-The dashboard lists every module. Type its number and press Enter:
+| Key | Module | What you get |
+|-----|--------|--------------|
+| **Network** | | |
+| `01` | Port Scanner | TCP connect scan with presets (`top`, `top100`, `web`, `all`) or ranges, and **service banners** (SSH/FTP/SMTP greetings, HTTP status + Server) |
+| `02` | DNS Records | A, AAAA, CNAME, MX, NS, TXT, SOA, CAA, **SPF and DMARC** checks, and a **zone transfer (AXFR)** test on every nameserver |
+| `03` | WHOIS & IP Info | Registrar, creation/expiry dates, status, nameservers, DNSSEC (RDAP, falling back to classic WHOIS — works for ccTLDs such as `.ma`), plus IP owner, ASN and location |
+| `04` | SSL/TLS Inspector | Trust (chain + hostname), issuer, expiry countdown, SANs, cipher, and which TLS versions are accepted (flags TLS 1.0/1.1) |
+| **Domain** | | |
+| `05` | Subdomain Finder | Quick (36) or extended (160) wordlist, custom wordlist, **crt.sh certificate transparency**, threaded resolution, **wildcard-DNS filtering**, **takeover hints** for CNAMEs to GitHub Pages, Heroku, S3, Azure… |
+| `06` | Wayback URLs | Archived URLs from web.archive.org, grouped into hosts, URLs with parameters and interesting files (`.bak`, `.sql`, `.env`, `.zip`, …) |
+| **Web** | | |
+| `07` | Directory Discovery | Quick (23) or extended (151) paths — backups, `.git`, `.env`, configs, admin panels — custom lists, extensions, **soft-404 filtering**, sensitive-file warnings |
+| `08` | Headers & Security | 7 security headers with explanations, version leaks, **cookie flags**, **CORS misconfiguration**, risky HTTP methods |
+| `09` | Technology Detection | 49 signatures (42 technologies) across headers, cookies, meta generator and page source, **with versions** when visible |
+| `10` | WAF / CDN Detection | Cloudflare, Akamai, CloudFront, AWS WAF, Imperva, Sucuri, F5, Fastly, Azure, Vercel, … plus an optional blocked-request test |
+| `11` | Web Crawler | Same-site crawl: **endpoints inside JavaScript**, forms and their fields, emails, HTML comments, external hosts |
+| `12` | Robots & Sitemaps | Disallowed paths, sitemap URLs (including sitemap indexes), `security.txt` contact |
+| **Automation** | | |
+| `13` | Full Recon | Pick any of the 12 modules, run them in order, get a summary table and a saved report |
+| `14` | Settings | Timeouts, threads, reports folder, auto-save, layout |
 
-| Key  | Module                | What it runs                                                   |
-|------|-----------------------|----------------------------------------------------------------|
-| `01` | Port Scanner          | TCP connect scan — common ports, a list (`80,443`) or ranges (`1-1024`) |
-| `02` | Subdomain Enumeration | DNS A lookups for 36 common subdomain names                     |
-| `03` | Directory Discovery   | 23 common paths, with HTTP status code and size                 |
-| `04` | HTTP Headers          | One GET request, response headers in a table                    |
-| `05` | Technology Detection  | Signature hints (servers, frameworks, CMS) from that response   |
-| `06` | Full Recon Scan       | Pick modules, run them in order, see a summary                  |
-| `07` | Settings              | Default timeouts, threads and layout                            |
-| `00` | Exit                  |                                                                |
-
-Each module asks only for what it needs (the target first), fills in sensible defaults, shows a confirmation, then runs the real scanner with a live progress bar. Findings appear as they arrive and end up in a table. After a scan:
+Each module asks only what it needs (target first), fills sensible defaults, shows a confirmation, then runs with live progress. After a scan:
 
 ```
-  [1] Run again    [2] Main menu    [0] Exit
+  [1] Run again    [2] Main menu    [3] Save report    [0] Exit
 ```
 
-**Run again** re-asks the same questions with your previous answers pre-filled.
+**Save report** writes a JSON and a Markdown file to `~/leak3rs-reports/` (change it in Settings — on Termux, run `termux-setup-storage` once and use `~/storage/shared/leak3rs` to see reports in your phone's file manager). Full Recon saves automatically.
 
-![Port scanner](docs/screenshots/port-scanner.svg)
+![Port scanner with banners](docs/screenshots/port-scanner.svg)
+
+![Headers & security](docs/screenshots/headers-security.svg)
 
 ### Navigation
 
-| Input        | Action                                                      |
-|--------------|-------------------------------------------------------------|
-| `Enter`      | Accept the default shown in `[brackets]`                     |
-| `b`          | Back one question (from the first question: back to menu)   |
-| `m`          | Main menu                                                   |
-| `Ctrl+C`     | Cancel: during a scan it stops and keeps what was found; at a prompt it returns to the menu; on the menu it exits |
-| `Ctrl+D`     | Exit                                                        |
-
-Invalid choices and empty targets are rejected with a message and asked again.
+| Input | Action |
+|-------|--------|
+| `Enter` | Accept the default shown in `[brackets]` |
+| `b` | Back one question (from the first question: back to menu) |
+| `m` | Main menu |
+| `Ctrl+C` | During a scan: stop and keep what was found. At a prompt: back to menu. On the menu: exit |
+| `Ctrl+D` | Exit |
 
 ### Full recon
 
 ![Full recon summary](docs/screenshots/full-recon.svg)
 
-Choose modules with `all` or numbers such as `1,3,4`. Modules run one after another; if one fails (for example DNS cannot resolve), the rest still run. The summary lists each module's status, findings and time.
+Modules that need a domain (DNS, subdomains, Wayback) are skipped for IP targets. If one module fails — a site without HTTPS, a busy crt.sh — the rest still run.
 
 ### Layout
 
-The interface reads the terminal size on every screen:
+The interface adapts to the terminal on every screen: **wide** (76+ columns), **normal** (52–75) and **compact** (Termux in portrait). Short screens get a smaller logo. Non-UTF-8 terminals get an ASCII logo and symbols.
 
-- **wide** (76+ columns): logo beside the wordmark, descriptions next to menu items
-- **normal** (52–75): stacked logo and wordmark
-- **compact** (under 52, e.g. Termux in portrait): small mark, short labels, narrower tables
-
-You can force `compact` or `wide` in Settings. On terminals that are not UTF-8, the logo and symbols fall back to ASCII.
-
-<img src="docs/screenshots/dashboard-termux.svg" alt="Compact layout for narrow terminals" width="360">
-
-Settings are saved to `~/.config/dak-recon/settings.json` (or `$XDG_CONFIG_HOME/dak-recon/`).
+<img src="docs/screenshots/dashboard-termux.svg" alt="Compact layout" width="360">
 
 ## Direct commands
-
-The original commands are unchanged, for scripting and advanced use:
 
 ```bash
 leak3rs --help
 leak3rs --version
-leak3rs ports example.com
-leak3rs ports example.com --ports 80,443,8000-8100 --json
-leak3rs subdomains example.com
-leak3rs dirs https://example.com
+
+leak3rs ports example.com --ports top100 --banners
+leak3rs dns example.com --axfr
+leak3rs whois example.com
+leak3rs ssl example.com            # or example.com:8443
+leak3rs subdomains example.com --extended --crtsh
+leak3rs wayback example.com --limit 2000
+leak3rs dirs https://example.com --extended --ext php,bak
 leak3rs headers https://example.com
-leak3rs scan https://example.com --modules ports,subdomains,dirs,headers
+leak3rs audit https://example.com
+leak3rs tech https://example.com
+leak3rs waf https://example.com --probe
+leak3rs crawl https://example.com --depth 2 --max-pages 60
+leak3rs robots https://example.com
+
+leak3rs scan https://example.com --modules ports,dns,ssl,audit,tech,waf -o ./reports
 ```
 
-Options on scan commands:
+Options on every command: `--json` (machine-readable output), `--timeout SECONDS`, `--threads N`, `-o/--output DIR` (save a JSON + Markdown report). `--wordlist FILE` works for `subdomains` and `dirs`.
 
-- `--json`: machine-readable JSON output
-- `--timeout SECONDS`: network timeout (0–60)
-- `--threads N`: worker count (1–100)
+The original commands (`ports`, `subdomains`, `dirs`, `headers`, `scan`) behave as before; their new flags are optional.
 
-`--ports` now also accepts ranges such as `1-1024`. When `leak3rs` runs without a command and without a terminal (for example in a pipe), it prints the help instead of opening the dashboard.
+## Where the data comes from
+
+| Module | Talks to |
+|--------|----------|
+| Ports, banners, directories, headers, tech, WAF, crawler, robots, TLS | the target only |
+| DNS, AXFR | your DNS resolver and the target's nameservers |
+| WHOIS & IP | rdap.org, the TLD's WHOIS server, ipinfo.io |
+| Subdomains | your DNS resolver; crt.sh when selected |
+| Wayback | web.archive.org |
+
+No API keys are needed.
 
 ## Web panel
 
-The original Flask web panel is still included and runs independently:
+The original Flask web panel is still included:
 
 ```bash
 python -m pip install flask
@@ -128,26 +146,22 @@ python app.py        # http://0.0.0.0:5000
 
 ```
 recon/
-  core.py               scanners (ports, subdomains, dirs, headers/tech) — shared by CLI and UI
-  cli.py                entry point: direct commands, or the dashboard when no command is given
-  ui/
-    app.py              splash screen, dashboard, navigation loop
-    theme.py            palette, console, layout tiers, status messages
-    logo.py             triangle mark and wordmark (Unicode + ASCII variants)
-    prompts.py          input helpers with back / menu / cancel handling
-    errors.py           navigation signals and failure panels
-    settings.py         saved defaults
-    screens/            one module per function screen
+  core.py               original scanners (ports, subdomains, dirs, headers/tech)
+  cli.py                entry point: dashboard or direct commands
+  modules/              dnsinfo, whois, tlsinfo, passive (crt.sh, Wayback), webaudit,
+                        fingerprint, crawler, robots, services (banners, takeover), report, wordlists
+  ui/                   app (dashboard), theme, logo, prompts, settings, screens/
 app.py                  Flask web panel
 tools/make_screenshots.py  regenerates the README screenshots from real scans
 ```
 
 ## Troubleshooting
 
-- **`leak3rs: command not found`** — reopen Termux, or make sure Python's scripts directory is on `PATH` (`python -m site --user-base` shows it; add its `bin`).
-- **Boxes or the logo look broken** — use a font with box-drawing and block characters (Termux's default font works), and a UTF-8 locale.
-- **Subdomains find nothing on Termux** — Termux has no `/etc/resolv.conf`; Dak Recon reads `$PREFIX/etc/resolv.conf` and otherwise falls back to 1.1.1.1 / 8.8.8.8. Check your network if lookups still fail.
-- **Requests time out** — raise the timeout in Settings, or with `--timeout`.
+- **`leak3rs: command not found`** — run `hash -r` or reopen Termux; make sure Python's scripts directory is on `PATH`.
+- **Boxes or the logo look broken** — use a font with box-drawing and block characters (Termux's default works) and a UTF-8 locale.
+- **Subdomains or DNS find nothing on Termux** — Termux has no `/etc/resolv.conf`; leak3rs reads `$PREFIX/etc/resolv.conf` and otherwise uses 1.1.1.1 / 8.8.8.8.
+- **crt.sh errors** — crt.sh is often overloaded; run it again a little later.
+- **TLS 1.0/1.1 show "untested"** — your device's OpenSSL no longer offers them, so the server cannot be tested for them from there.
 
 ## License
 

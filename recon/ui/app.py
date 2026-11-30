@@ -80,29 +80,28 @@ def _status_bar(layout):
 
 
 def dashboard(notice=None):
-    from .screens import DESCRIPTIONS, SCANNERS, SYSTEM
+    from .screens import DESCRIPTIONS, SECTIONS
 
     layout = theme.tier()
     console.clear()
-    scanners = [(s.key, s.menu_label, DESCRIPTIONS[s.key]) for s in SCANNERS]
-    system = [(s.key, s.menu_label, DESCRIPTIONS[s.key]) for s in SYSTEM] + [("0", "Exit", "Close the session")]
-    label_width = max(len(label) for _, label, _ in scanners + system)
+    groups = [(name, [(sc.key, sc.menu_label, DESCRIPTIONS[sc.key]) for sc in group])
+              for name, group in SECTIONS]
+    groups[-1][1].append(("0", "Exit", "Close the session"))
+    label_width = max(len(label) for _, items in groups for _, label, _ in items)
+    # Menu rows + section labels + chrome; shrink the logo when the screen is short.
+    menu_height = sum(len(items) + 2 for _, items in groups) + 6
+    small = console.height < menu_height + 12
 
-    body = Group(
-        Text(""),
-        lockup(layout),
-        Text(""),
-        Rule(style="faint"),
-        _label("SCANNERS"),
-        _menu_grid(scanners, layout, label_width),
-        Text(""),
-        _label("SYSTEM"),
-        _menu_grid(system, layout, label_width),
-        Rule(style="faint"),
-        _status_bar(layout),
-    )
+    parts = [Text(""), lockup(layout, small=small), Text(""), Rule(style="faint")]
+    tight = console.height < menu_height + 4
+    for i, (name, items) in enumerate(groups):
+        if i and not tight:
+            parts.append(Text(""))
+        parts.append(_label(name))
+        parts.append(_menu_grid(items, layout, label_width))
+    parts += [Rule(style="faint"), _status_bar(layout)]
     width = theme.content_width(84)
-    panel = Panel(body, box=theme.PANEL_BOX, border_style="border.brand",
+    panel = Panel(Group(*parts), box=theme.PANEL_BOX, border_style="border.brand",
                   padding=(0, 2 if layout != "compact" else 1), width=width)
     console.print(Align.center(panel) if console.width > width else panel)
     if notice:
@@ -120,10 +119,10 @@ def goodbye():
 
 def run():
     """Entry point for the interactive interface. Returns a process exit code."""
-    from .screens import SCANNERS, SYSTEM
+    from .screens import ALL
 
-    screens = {s.key: s for s in SCANNERS + SYSTEM}
-    keys = [s.key for s in SCANNERS + SYSTEM] + ["0"]
+    screens = {s.key: s for s in ALL}
+    keys = [s.key for s in ALL] + ["0"]
     try:
         splash()
         notice = None

@@ -151,15 +151,20 @@ def run_tracked(label, total, work, describe_item):
         def on_item(item):
             if item:
                 result.items.append(item)
-                progress.console.print(describe_item(item))
+                line = describe_item(item)
+                if line is not None:
+                    progress.console.print(line)
             progress.advance(task)
 
         try:
             result.value = work(on_item)
+            # Some sources finish early (a crawl with fewer pages than the cap).
+            progress.update(task, total=progress.tasks[0].completed or total,
+                            completed=progress.tasks[0].completed or total)
         except KeyboardInterrupt:
             result.cancelled = True
             progress.update(task, description=f"{label} [warn](cancelled)[/]")
-        except (ValueError, RuntimeError) as exc:
+        except Exception as exc:  # shown as a failure panel, never a traceback
             result.error = exc
             progress.update(task, description=f"{label} [err](failed)[/]")
     result.elapsed = time.monotonic() - start
@@ -175,7 +180,7 @@ def run_single(label, work):
             result.value = work()
     except KeyboardInterrupt:
         result.cancelled = True
-    except (ValueError, RuntimeError) as exc:
+    except Exception as exc:  # shown as a failure panel, never a traceback
         result.error = exc
     result.elapsed = time.monotonic() - start
     return result
@@ -201,24 +206,54 @@ def report_outcome(run, what):
 
 # ── screen ───────────────────────────────────────────────────────────────────
 
-def after_scan():
+class Outcome:
+    """What a screen's execute() returns: data to save, status, a one-line summary."""
+
+    def __init__(self, data=None, status="done", summary=""):
+        self.data = data
+        self.status = status      # done | cancelled | failed
+        self.summary = summary    # short findings count for the full-recon table
+
+    @classmethod
+    def from_run(cls, run, data=None, summary=""):
+        if run.error is not None:
+            return cls(data, "failed", summary or "—")
+        if run.cancelled:
+            return cls(data, "cancelled", summary)
+        return cls(data, "done", summary)
+
+
+def after_scan(savable=False):
     console.print()
-    row = Text("  " if theme.tier() != "compact" else " ")
-    gap = "   " if theme.tier() == "compact" else "    "
-    options = (("1", "Run again"), ("2", "Main menu"), ("0", "Exit"))
+    options = [("1", "Run again"), ("2", "Main menu")]
+    if savable:
+        options.append(("3", "Save report"))
+    options.append(("0", "Exit"))
     if theme.tier() == "compact":
         for key, label in options:
             console.print(Text.assemble(("  "), (f"[{key}]", "key"), (f" {label}", "text")))
     else:
+        row = Text("  ")
         for key, label in options:
             row.append(f"[{key}]", style="key")
-            row.append(f" {label}{gap}", style="text")
+            row.append(f" {label}    ", style="text")
         row.rstrip()
         console.print(row)
-    choice = choose("Select", ["1", "2", "0"], default="2")
+    choice = choose("Select", [k for k, _ in options], default="2")
     if choice == "0":
         raise ExitApp()
-    return "again" if choice == "1" else "menu"
+    return {"1": "again", "2": "menu", "3": "save"}[choice]
+
+
+def save_report(app_settings, kind, target, data):
+    from ...modules import report
+    try:
+        json_path, md_path = report.save(kind, target, data, app_settings["reports_dir"] or None)
+    except OSError as exc:
+        theme.error(f"Could not save the report: {exc.strerror or exc}")
+        return
+    theme.ok(f"Saved {md_path}")
+    theme.note(f"and {json_path}")
 
 
 class Screen:
@@ -226,6 +261,7 @@ class Screen:
     title = ""
     menu_label = ""
     description = ""
+    report_kind = None  # defaults to title
 
     def steps(self):
         return []
@@ -234,6 +270,7 @@ class Screen:
         return []
 
     def execute(self, state):
+        """Run the scan, print results, return an Outcome."""
         raise NotImplementedError
 
     def _confirm(self, state):
@@ -251,8 +288,16 @@ class Screen:
             header(self.title, self.description)
             run_steps(self.steps() + [self._confirm], state)
             section("SCAN")
-            self.execute(state)
-            if after_scan() == "menu":
+            outcome = self.execute(state) or Outcome()
+            saved = False
+            while True:
+                choice = after_scan(savable=bool(outcome.data) and not saved)
+                if choice != "save":
+                    break
+                save_report(app_settings, self.report_kind or self.title.title(),
+                            state.get("target", ""), outcome.data)
+                saved = True
+            if choice == "menu":
                 return
 
 
@@ -278,3 +323,57 @@ def ask_step(key, label, validate, default=None):
     def step(state):
         state[key] = ask(label, default=state.get(key, default), validate=validate)
     return step
+
+
+def yes_no_step(key, label, default=True):
+    def step(state):
+        state[key] = confirm(label, default=state.get(key, default))
+    return step
+
+
+def options_menu(items):
+    """Print numbered options: items = [(number, label, detail)]."""
+    for number, label, detail in items:
+        line = Text("    ")
+        line.append(str(number), style="key")
+        line.append(f"  {label:<18}", style="text")
+        if theme.tier() != "compact" and detail:
+            line.append(detail, style="muted")
+        console.print(line, overflow="ellipsis", no_wrap=True)
+
+
+def parse_multi(value, count, allow_all=True):
+    """'all' or '1,3' -> sorted unique indexes (1-based)."""
+    v = value.strip().lower()
+    if allow_all and v in ("all", "a", "*"):
+        return list(range(1, count + 1))
+    picked = []
+    for part in v.replace(" ", ",").split(","):
+        if not part:
+            continue
+        if not part.isdigit() or not 1 <= int(part) <= count:
+            raise ValueError(f"Choose numbers 1-{count}, e.g. 1,3" + (" — or 'all'." if allow_all else "."))
+        if int(part) not in picked:
+            picked.append(int(part))
+    if not picked:
+        raise ValueError("Select at least one option.")
+    return sorted(picked)
+
+
+def show_list(title, items, limit=None, style="text"):
+    """Print a titled bullet list, truncated with a note."""
+    if not items:
+        return
+    limit = limit or (12 if theme.tier() == "compact" else 25)
+    console.print()
+    console.print(Text(f"  {title}  ", style="muted").append(f"{len(items)}", style="accent"))
+    for item in items[:limit]:
+        console.print(theme.hanging(theme.glyph("dot"), "faint", Text(str(item), style=style)))
+    if len(items) > limit:
+        theme.note(f"… {len(items) - limit} more (save the report to keep the full list)")
+
+
+def check_mark(ok_value):
+    if ok_value:
+        return Text("✓" if theme.unicode_ok() else "yes", style="ok")
+    return Text("✗" if theme.unicode_ok() else "no", style="err")

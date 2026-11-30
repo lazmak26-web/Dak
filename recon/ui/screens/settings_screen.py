@@ -3,11 +3,12 @@
 from .. import theme
 from ..prompts import ask, ask_number, choose
 from ..settings import _path
+from ...modules.report import default_dir
 from .base import console, header, indent, result_table
 
 
 class SettingsScreen:
-    key = "7"
+    key = "14"
     title = "SETTINGS"
     menu_label = "Settings"
 
@@ -19,7 +20,9 @@ class SettingsScreen:
         table.add_row("2", "Port connect timeout", f"{s['port_timeout']}s")
         table.add_row("3", "Threads", str(s["threads"]))
         table.add_row("4", "Layout", s["layout"])
-        table.add_row("5", "Reset to defaults", "")
+        table.add_row("5", "Reports folder", s["reports_dir"] or default_dir())
+        table.add_row("6", "Auto-save full recon", "on" if s["auto_save"] else "off")
+        table.add_row("7", "Reset to defaults", "")
         table.add_row("0", "Back", "")
         return table
 
@@ -33,7 +36,7 @@ class SettingsScreen:
             if message:
                 message()
             console.print()
-            choice = choose("Select", ["1", "2", "3", "4", "5", "0"], default="0")
+            choice = choose("Select", ["1", "2", "3", "4", "5", "6", "7", "0"], default="0")
             if choice == "0":
                 return
             if choice == "1":
@@ -51,6 +54,17 @@ class SettingsScreen:
                 s["layout"] = ask("Layout (auto, compact, wide)", default=s["layout"], validate=check)
                 theme.set_layout(s["layout"])
             elif choice == "5":
+                def check_dir(v):
+                    from pathlib import Path
+                    path = Path(v).expanduser()
+                    if path.exists() and not path.is_dir():
+                        raise ValueError("That path is a file, not a folder.")
+                    return str(path)
+                s["reports_dir"] = ask("Reports folder (Termux shared storage: ~/storage/shared/leak3rs)",
+                                       default=s["reports_dir"] or default_dir(), validate=check_dir)
+            elif choice == "6":
+                s["auto_save"] = not s["auto_save"]
+            elif choice == "7":
                 s.reset()
                 theme.set_layout(s["layout"])
             if s.save():

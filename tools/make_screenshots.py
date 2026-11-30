@@ -19,7 +19,7 @@ OUT = Path(__file__).resolve().parent.parent / "docs" / "screenshots"
 def recording_console(width):
     # Not a terminal: live progress renders only its final frame, as on screen
     # after a scan completes. Colors are kept by naming the color system.
-    return Console(theme=theme.THEME, highlight=False, record=True, width=width,
+    return Console(theme=theme.THEME, highlight=False, record=True, width=width, height=60,
                    color_system="truecolor", file=io.StringIO())
 
 
@@ -27,8 +27,8 @@ def shoot(name, width, draw):
     theme.console = recording_console(width)
     # Modules keep a reference to the console; point them at the recorder.
     from recon.ui import app
-    from recon.ui.screens import base, dirs, full, http, ports, subdomains
-    for module in (app, base, dirs, full, http, ports, subdomains):
+    from recon.ui.screens import base, dirs, full, http, network, ports, subdomains
+    for module in (app, base, dirs, full, http, network, ports, subdomains):
         module.console = theme.console
     theme.console.clear = lambda *a, **k: None
     draw()
@@ -41,7 +41,7 @@ def main(url):
     from urllib.parse import urlparse
 
     from recon.ui import app
-    from recon.ui.screens import base, full, ports
+    from recon.ui.screens import base, full, http, ports
 
     host = urlparse(url).hostname
     port = urlparse(url).port
@@ -52,8 +52,8 @@ def main(url):
     def port_screen():
         screen = ports.PortScreen()
         screen.settings = app.settings
-        state = {"target": host, "ports_spec": f"{port},8000-8100,1-1024",
-                 "timeout": 0.5, "threads": 60}
+        state = {"target": host, "ports_spec": f"{port},2222,8000-8100,1-1024",
+                 "timeout": 0.5, "threads": 60, "banners": True}
         state["ports"] = ports.parse_ports(state["ports_spec"])
         base.header(screen.title, screen.description)
         theme.console.print(base.kv_panel("READY", screen.summary(state)))
@@ -61,11 +61,22 @@ def main(url):
         screen.execute(state)
     shoot("port-scanner", 92, port_screen)
 
+    def headers_screen():
+        screen = http.HeadersScreen()
+        screen.settings = app.settings
+        state = {"target": url, "timeout": 4.0}
+        base.header(screen.title, screen.description)
+        theme.console.print(base.kv_panel("READY", screen.summary(state)))
+        base.section("SCAN")
+        http.run_audit(url, 4.0, show_raw=False)
+    shoot("headers-security", 92, headers_screen)
+
     def full_screen():
         screen = full.FullScreen()
         screen.settings = app.settings
-        state = {"target": url, "modules": ["ports", "dirs", "headers"],
+        state = {"target": url, "modules": ["ports", "dirs", "tech", "waf", "robots"],
                  "port_timeout": 0.5, "timeout": 4.0, "threads": 30}
+        app.settings["auto_save"] = False
         base.header(screen.title, screen.description)
         theme.console.print(base.kv_panel("READY", screen.summary(state)))
         base.section("SCAN")

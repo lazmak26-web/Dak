@@ -138,18 +138,22 @@ def inline_brand():
     return line
 
 
-def lockup(layout):
-    """Logo + wordmark arranged for a layout tier ('wide', 'normal', 'compact')."""
+def lockup(layout, small=False):
+    """Logo + wordmark arranged for a layout tier ('wide', 'normal', 'compact').
+    ``small`` uses the 3-row mark when vertical space is tight."""
     from rich.table import Table
 
     if layout == "wide":
-        right = Group(Text(""), wordmark(), Text(""), tagline(), version_line())
+        if small:
+            right = Group(wordmark(), tagline())
+        else:
+            right = Group(Text(""), wordmark(), Text(""), tagline(), version_line())
         grid = Table.grid(padding=(0, 4))
         grid.add_column(no_wrap=True)
         grid.add_column(vertical="middle")
-        grid.add_row(mark("full"), right)
+        grid.add_row(mark("mini" if small else "full"), right)
         return Align.center(grid)
-    if layout == "normal":
+    if layout == "normal" and not small:
         return Group(
             Align.center(mark("full")),
             Text(""),
