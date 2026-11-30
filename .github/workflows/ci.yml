@@ -11,11 +11,11 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        python: ["3.9", "3.13"]
+        python: ["3.10", "3.13"]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
       - name: Install
@@ -33,12 +33,20 @@ jobs:
         continue-on-error: true
         shell: bash
         run: |
-          leak3rs dns example.com --axfr
-          leak3rs whois example.com
-          leak3rs ssl example.com
-          leak3rs tech https://example.com
-          leak3rs audit https://example.com
-          leak3rs waf https://example.com
-          leak3rs robots https://www.python.org
-          leak3rs subdomains python.org --crtsh --threads 20 || echo "crt.sh unavailable"
-          leak3rs wayback example.com --limit 50 || echo "wayback unavailable"
+          check() {
+            name="$1"; shift
+            if out=$("$@" --json 2>err.txt); then
+              echo "::notice title=live $name (${{ matrix.os }})::ok — $(echo "$out" | head -c 300 | tr '\n' ' ')"
+            else
+              echo "::warning title=live $name (${{ matrix.os }})::failed — $(tail -c 300 err.txt | tr '\n' ' ')"
+            fi
+          }
+          check dns leak3rs dns example.com --axfr
+          check whois leak3rs whois example.com
+          check ssl leak3rs ssl example.com
+          check tech leak3rs tech https://example.com
+          check audit leak3rs audit https://example.com
+          check waf leak3rs waf https://www.cloudflare.com
+          check robots leak3rs robots https://www.python.org
+          check subdomains leak3rs subdomains python.org --crtsh --threads 20
+          check wayback leak3rs wayback example.com --limit 50
