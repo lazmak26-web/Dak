@@ -72,7 +72,7 @@ leak3rs
 | `11` | Web Crawler | Same-site crawl: **endpoints inside JavaScript**, forms and their fields, emails, HTML comments, external hosts |
 | `12` | Robots & Sitemaps | Disallowed paths, sitemap URLs (including sitemap indexes), `security.txt` contact |
 | **Automation** | | |
-| `13` | Full Recon | Pick any of the 12 modules, run them in order, get a summary table and a saved report |
+| `13` | Full Recon | Pick any of the 15 modules, run them in order, get a summary table and a saved report |
 | `14` | Settings | Timeouts, threads, reports folder, auto-save, layout |
 
 Each module asks only what it needs (target first), fills sensible defaults, shows a confirmation, then runs with live progress. After a scan:
@@ -128,8 +128,11 @@ leak3rs tech https://example.com
 leak3rs waf https://example.com --probe
 leak3rs crawl https://example.com --depth 2 --max-pages 60
 leak3rs robots https://example.com
+leak3rs forms https://example.com
+leak3rs csp https://example.com
+leak3rs exposure https://example.com
 
-leak3rs scan https://example.com --modules ports,dns,ssl,audit,tech,waf -o ./reports
+leak3rs scan https://example.com --modules ports,dns,ssl,audit,tech,waf,forms,csp,exposure -o ./reports
 ```
 
 Options on every command: `--json` (machine-readable output), `--timeout SECONDS`, `--threads N`, `-o/--output DIR` (save a JSON + Markdown report). `--wordlist FILE` works for `subdomains` and `dirs`.
@@ -192,3 +195,8 @@ settings where a supported command profile is available. Load testing is kept
 separate from vulnerability scanning; use a controlled performance-test plan
 on infrastructure you own or have explicit permission to test. This launcher
 is not a DDoS feature.
+
+
+### Added read-only checks
+
+The expanded Full Recon and CLI include `forms`, `csp`, and `exposure`. Form review never submits a form. CSP review flags common policy weaknesses but is heuristic, not a proof of exploitability. Public endpoint discovery sends HEAD requests only and does not download response bodies. These checks are intended for systems you own or are explicitly authorized to assess.
