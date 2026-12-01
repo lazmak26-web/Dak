@@ -5,6 +5,7 @@ import time
 from rich.text import Text
 
 from ...core import COMMON_PORTS, DIRS, parse_target
+from ...modules import webchecks
 from . import dirs, http, network, ports, subdomains
 from .. import theme
 from ..prompts import ask
@@ -26,6 +27,9 @@ MODULES = [
     ("crawl", "Crawler", "depth 1, up to 20 pages", False),
     ("robots", "Robots & sitemaps", "robots.txt, sitemap, security.txt", False),
     ("wayback", "Wayback URLs", "up to 500 archived URLs", True),
+    ("forms", "Form review", "inspect actions and transport; never submit forms", False),
+    ("csp", "CSP review", "check Content-Security-Policy directives", False),
+    ("exposure", "Public endpoints", "HEAD-only checks for public metadata endpoints", False),
 ]
 LABELS = {key: label for key, label, _, _ in MODULES}
 
@@ -94,6 +98,15 @@ class FullScreen(Screen):
             return http.run_crawl(url, 1, 20, t)
         if key == "robots":
             return http.run_robots(url, t)
+        if key == "forms":
+            run = run_single("Inspecting forms (read-only)", lambda: webchecks.inspect_forms(url, t))
+            return Outcome.from_run(run, run.value, f"{run.value.get('form_count', 0)} forms" if run.value else "—")
+        if key == "csp":
+            run = run_single("Reviewing CSP", lambda: webchecks.inspect_csp(url, t))
+            return Outcome.from_run(run, run.value, f"{len(run.value.get('issues', []))} observations" if run.value else "—")
+        if key == "exposure":
+            run = run_single("Checking public endpoints (HEAD only)", lambda: webchecks.check_public_endpoints(url, t))
+            return Outcome.from_run(run, run.value, f"{run.value.get('checked', 0)} checked" if run.value else "—")
         return subdomains.run_wayback(host, 500)
 
     def execute(self, state):
