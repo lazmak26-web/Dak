@@ -50,6 +50,12 @@ robots = run("robots", url)
 assert robots["disallow"] == ["/admin/"], robots
 audit = run("audit", url)
 assert audit["security"]["total"] == 7, audit
+forms = run("forms", url)
+assert forms["form_count"] == 1 and forms["forms"][0]["method"] == "post", forms
+csp = run("csp", url)
+assert "Content-Security-Policy header is missing" in csp["issues"], csp
+exposure = run("exposure", url)
+assert exposure["checked"] == 7 and all("content_length" in item or "error" in item for item in exposure["endpoints"]), exposure
 dirs = run("dirs", url)
 assert any(d["url"].endswith("robots.txt") for d in dirs), dirs
 print("local scans ok on port", port)
