@@ -14,7 +14,7 @@ BANNER = r"""  _     _____    _    _  _______ ____  ____
  |_____|_____/_/   \_\_|\_\____/|_| \_\____/"""
 
 ORIGINAL = ["ports", "subdomains", "dirs", "headers"]
-ADDED = ["dns", "whois", "ssl", "wayback", "crawl", "robots", "audit", "tech", "waf"]
+ADDED = ["dns", "whois", "ssl", "wayback", "crawl", "robots", "audit", "tech", "waf", "forms", "csp", "exposure"]
 
 
 def _plain(value, indent=0):
@@ -133,6 +133,15 @@ def build_parser():
     waf = sub.add_parser("waf", help="Detect WAF / CDN")
     common_options(waf)
     waf.add_argument("--probe", action="store_true", help="Send one suspicious test request")
+
+    forms = sub.add_parser("forms", help="Inspect forms on the page (read-only, never submits)")
+    common_options(forms)
+
+    csp = sub.add_parser("csp", help="Review the Content-Security-Policy header")
+    common_options(csp)
+
+    exposure = sub.add_parser("exposure", help="Check public well-known files (HEAD requests only)")
+    common_options(exposure)
     return parser
 
 
@@ -215,6 +224,11 @@ def _run_module(module, args, host, url, output_log):
     if module == "waf":
         from .modules import webaudit
         return webaudit.waf_detect(url, args.timeout, getattr(args, "probe", False))
+    if module in ("forms", "csp", "exposure"):
+        from .modules import webchecks
+        check = {"forms": webchecks.inspect_forms, "csp": webchecks.inspect_csp,
+                 "exposure": webchecks.check_public_endpoints}[module]
+        return check(url, args.timeout)
     raise ValueError(f"Unknown module: {module}")
 
 
