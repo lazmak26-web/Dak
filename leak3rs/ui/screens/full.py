@@ -10,8 +10,8 @@ from . import dirs, http, network, ports, subdomains
 from .. import theme
 from ..prompts import ask
 from .base import (Outcome, Screen, advanced_step, ask_step, console, fmt_duration, indent,
-                   is_ip, options_menu, parse_multi, result_table, save_report, section,
-                   to_url, validate_url)
+                   is_ip, options_menu, parse_multi, result_table, run_single, save_report,
+                   section, to_url, validate_url)
 
 # key, label, detail, needs a domain (not an IP)
 MODULES = [

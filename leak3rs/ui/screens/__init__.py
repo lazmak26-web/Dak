@@ -34,4 +34,12 @@ DESCRIPTIONS = {
     "13": "Chain modules, summary, report",
     "14": "Timeouts, threads, reports, layout",
     "15": "Optional scanners and controlled performance tools",
+    "16": "Fast HTTP probing and tech detection",
+    "17": "Passive subdomain discovery",
+    "18": "Fetch known URLs from web archives",
+    "19": "Fast web crawler and spider",
+    "20": "Web server misconfiguration scanner",
+    "21": "Recursive directory and file brute-force",
+    "22": "Technology fingerprinting",
+    "23": "Dir / DNS / vhost brute-force",
 }
