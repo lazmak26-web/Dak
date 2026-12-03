@@ -34,6 +34,15 @@ TOOLS = [
     ("Locust", "locust", "Python user-behavior load tests", "https://github.com/locustio/locust", "locust"),
     ("Apache JMeter", "jmeter", "Load/performance test plans", "https://github.com/apache/jmeter", "jmeter"),
     ("Vegeta", "vegeta", "HTTP rate/latency testing", "https://github.com/tsenart/vegeta", "vegeta"),
+    # --- added tools ---
+    ("httpx", "httpx", "Fast HTTP probing and tech detection", "https://github.com/projectdiscovery/httpx", "httpx"),
+    ("subfinder", "subfinder", "Passive subdomain discovery", "https://github.com/projectdiscovery/subfinder", "subfinder"),
+    ("gau", "gau", "Fetch known URLs from archives", "https://github.com/lc/gau", "gau"),
+    ("Katana", "katana", "Fast web crawler / spider", "https://github.com/projectdiscovery/katana", "katana"),
+    ("Nikto", "nikto", "Web server misconfiguration scanner", "https://github.com/sullo/nikto", "nikto"),
+    ("Feroxbuster", "feroxbuster", "Recursive directory/file brute-force", "https://github.com/epi052/feroxbuster", "feroxbuster"),
+    ("WhatWeb", "whatweb", "Technology fingerprinting", "https://github.com/urbanadventurer/WhatWeb", "whatweb"),
+    ("Gobuster", "gobuster", "Dir / DNS / vhost brute-force", "https://github.com/OJ/gobuster", "gobuster"),
 ]
 
 
@@ -118,6 +127,43 @@ class ExternalToolsScreen:
         elif kind == "sqlmap":
             theme.warn("sqlmap can alter data in some configurations; this launcher only offers a non-invasive connectivity check.")
             argv += ["-u", target, "--batch", "--forms", "--crawl=0", "--technique=BEU", "--level=1", "--risk=1", "--timeout", str(timeout)]
+        elif kind == "httpx":
+            argv += ["-u", target, "-title", "-tech-detect", "-status-code", "-content-length",
+                     "-follow-redirects", "-timeout", str(timeout), "-rate-limit", "5", "-silent"]
+        elif kind == "subfinder":
+            parsed = urlparse(target)
+            domain = parsed.hostname or target
+            argv += ["-d", domain, "-silent", "-timeout", str(timeout)]
+        elif kind == "gau":
+            parsed = urlparse(target)
+            domain = parsed.hostname or target
+            argv += [domain, "--threads", "5", "--timeout", str(timeout)]
+        elif kind == "katana":
+            argv += ["-u", target, "-depth", "2", "-rate-limit", "5",
+                     "-timeout", str(timeout), "-silent", "-js-crawl"]
+        elif kind == "nikto":
+            argv += ["-h", target, "-maxtime", "120", "-timeout", str(timeout), "-nointeractive"]
+        elif kind == "feroxbuster":
+            wordlist = ask("Wordlist path (required by feroxbuster)")
+            argv += ["-u", target, "-w", wordlist, "-L", "2", "--rate-limit", "5",
+                     "--timeout", str(timeout), "--silent", "--auto-tune"]
+        elif kind == "whatweb":
+            argv += [target, "--color=never", "--quiet", "-a", "1"]
+        elif kind == "gobuster":
+            mode = choose("Mode", ["dir", "dns", "vhost"], default="dir")
+            if mode == "dir":
+                wordlist = ask("Wordlist path (required by gobuster)")
+                argv += ["dir", "-u", target, "-w", wordlist, "-q",
+                         "-t", "5", "--timeout", f"{timeout}s"]
+            elif mode == "dns":
+                parsed = urlparse(target)
+                domain = parsed.hostname or target
+                wordlist = ask("Wordlist path")
+                argv += ["dns", "-d", domain, "-w", wordlist, "-q", "-t", "5"]
+            else:
+                wordlist = ask("Wordlist path")
+                argv += ["vhost", "-u", target, "-w", wordlist, "-q",
+                         "-t", "5", "--timeout", f"{timeout}s"]
         elif kind == "k6":
             vus = ask_number("Virtual users (1-10)", 2, 1, 10, int)
             duration = ask_number("Test duration in seconds (5-30)", 10, 5, 30, int)
